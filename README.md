@@ -1,6 +1,9 @@
 # ContextGate AI
 
-**Model-agnostic AI gateway, pre-retrieval RBAC context layer, human-in-the-loop (HITL) workflow engine, and automated evaluation suite**—built with FastAPI and packaged for **Google Cloud Run (`europe-west3`)**.
+**Model-agnostic AI gateway, pre-retrieval RBAC context layer, human-in-the-loop (HITL) workflow engine, and automated evaluation suite**—built with FastAPI and deployed on **Google Cloud Run (`europe-west3`)**.
+
+* **Live Demo UI:** https://contextgate-ai-393841624805.europe-west3.run.app
+* **Live OpenAPI / Swagger:** https://contextgate-ai-393841624805.europe-west3.run.app/docs
 
 ---
 
@@ -82,7 +85,7 @@ gcloud run deploy contextgate-ai \
   --set-env-vars ENABLE_DEMO_TOKENS=true,FAST_MODEL=google/gemini-2.5-flash-lite,REASONING_MODEL=anthropic/claude-sonnet-5.5,FALLBACK_MODEL=openai/gpt-4o-mini
 ```
 
-Live URL: `<paste-your-cloud-run-url-after-deploy>` (Demo UI at `/`, OpenAPI at `/docs`).
+Live URL: https://contextgate-ai-393841624805.europe-west3.run.app (Demo UI at `/`, OpenAPI at `/docs`).
 
 ---
 
