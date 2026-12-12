@@ -155,6 +155,13 @@ async def test_decide_updates_status_and_unknown_id_raises_key_error(tmp_path: P
             UserContext(user_id="u-admin", roles=["admin"]),
         )
 
+    with pytest.raises(ValueError):
+        svc.decide(
+            item.workflow_id,
+            DecisionRequest(decision="rejected", note="Cannot overwrite"),
+            UserContext(user_id="u-admin", roles=["admin"]),
+        )
+
 
 def test_emit_telemetry_outputs_valid_json(capsys):
     event = TelemetryEvent(

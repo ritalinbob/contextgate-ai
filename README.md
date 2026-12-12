@@ -28,7 +28,7 @@ flowchart LR
 
 ## Evaluation Benchmarks (Offline Deterministic Suite)
 
-Verified via `.venv/bin/pytest -v` (**40 passed**, including **16/16 golden evals** in `tests/test_evals.py`):
+Verified via `.venv/bin/pytest -v` (**43 passed**, including **16/16 golden evals** in `tests/test_evals.py`):
 
 | Eval Dimension | Cases | Result | What It Verifies |
 | :--- | :---: | :---: | :--- |
@@ -47,7 +47,7 @@ source .venv/bin/activate
 pip install -e .
 cp .env.example .env  # add your OPENROUTER_API_KEY and a >=32-char JWT_SECRET
 
-# Run all 40 unit, API & golden eval tests (offline, zero network calls)
+# Run all 43 unit, API & golden eval tests (offline, zero network calls)
 pytest -v
 
 # Start local server (Demo UI at http://127.0.0.1:8080/ and Swagger at /docs)

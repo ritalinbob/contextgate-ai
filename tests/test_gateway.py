@@ -91,3 +91,35 @@ async def test_gateway_raises_unavailable_when_primary_and_fallback_fail():
     gw = ModelGateway(_make_settings(), transport=httpx.MockTransport(handler_fail))
     with pytest.raises(GatewayUnavailableError):
         await gw.generate([{"role": "user", "content": "Hello"}], route_tier="fast")
+
+
+async def test_gateway_handles_null_usage_and_null_message_and_drops_json_mode_on_fallback():
+    seen_payloads: list[dict] = []
+
+    def handler_null_and_fallback(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode())
+        seen_payloads.append(body)
+        if body["model"] == "anthropic/claude-sonnet-4":
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": None}]},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": '{"ok": true}'}}],
+                "usage": {"prompt_tokens": None, "completion_tokens": None},
+            },
+        )
+
+    gw = ModelGateway(_make_settings(), transport=httpx.MockTransport(handler_null_and_fallback))
+    res = await gw.generate(
+        [{"role": "user", "content": "Triage"}],
+        route_tier="reasoning",
+        json_mode=True,
+    )
+    assert res.fallback_triggered is True
+    assert res.input_tokens == 0
+    assert res.output_tokens == 0
+    assert "response_format" in seen_payloads[0]
+    assert "response_format" not in seen_payloads[1]

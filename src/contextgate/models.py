@@ -107,6 +107,8 @@ class WorkflowItem(BaseModel):
     model_used: str
     fallback_triggered: bool
     latency_ms: int
+    input_tokens: int = 0
+    output_tokens: int = 0
     estimated_cost_usd: float
     reviewed_by: str | None = None
     decision_note: str | None = None

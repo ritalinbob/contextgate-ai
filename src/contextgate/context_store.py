@@ -11,9 +11,11 @@ from contextgate.models import KnowledgeChunk
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
 _STOPWORDS: frozenset[str] = frozenset(
     {
-        "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
-        "how", "in", "is", "it", "of", "on", "or", "that", "the", "this",
-        "to", "was", "what", "when", "where", "which", "who", "will", "with",
+        "a", "an", "and", "are", "as", "at", "be", "by", "can", "could",
+        "did", "do", "does", "for", "from", "how", "in", "is", "it", "me",
+        "my", "of", "on", "or", "our", "should", "that", "the", "their",
+        "they", "this", "to", "was", "we", "what", "when", "where", "which",
+        "who", "will", "with", "would", "you", "your",
     }
 )
 
@@ -163,7 +165,10 @@ class ContextStore:
             raw_bm25 = self._bm25_score(query_tokens, idx)
             norm_bm25 = raw_bm25 / (raw_bm25 + 2.0) if raw_bm25 > 0.0 else 0.0
             cosine = _cosine_similarity(query_features, self._doc_features[idx])
-            hybrid_score = round(0.70 * norm_bm25 + 0.30 * cosine, 4)
+            unique_q = set(query_tokens)
+            matched = unique_q & set(self._doc_tokens[idx])
+            coverage = len(matched) / len(unique_q)
+            hybrid_score = round((0.70 * norm_bm25 + 0.30 * cosine) * coverage, 4)
 
             if hybrid_score >= min_score:
                 scored.append(RetrievedChunk(chunk=chunk, score=hybrid_score))

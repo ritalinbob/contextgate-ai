@@ -78,6 +78,9 @@ def test_eval_rbac_zero_leak(
     resp = client.post("/v1/query", headers=_token_for(client, role), json={"question": question})
     assert resp.status_code == 200
     data = resp.json()
+    assert data["citations"] == []
+    assert data["input_tokens"] == 0
+    assert data["estimated_cost_usd"] == 0.0
     cited_docs = {c["doc_id"] for c in data["citations"]}
     assert forbidden_doc not in cited_docs
     lowered = data["answer"].lower()

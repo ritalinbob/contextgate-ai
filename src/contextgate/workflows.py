@@ -113,6 +113,8 @@ class WorkflowService:
                     model_used TEXT NOT NULL,
                     fallback_triggered INTEGER NOT NULL,
                     latency_ms INTEGER NOT NULL,
+                    input_tokens INTEGER NOT NULL DEFAULT 0,
+                    output_tokens INTEGER NOT NULL DEFAULT 0,
                     estimated_cost_usd REAL NOT NULL,
                     reviewed_by TEXT,
                     decision_note TEXT,
@@ -121,6 +123,14 @@ class WorkflowService:
                 )
                 """
             )
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(workflows)").fetchall()
+            }
+            if "input_tokens" not in cols:
+                conn.execute("ALTER TABLE workflows ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0")
+            if "output_tokens" not in cols:
+                conn.execute("ALTER TABLE workflows ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0")
 
     def _row_to_item(self, row: sqlite3.Row) -> WorkflowItem:
         return WorkflowItem(
@@ -140,6 +150,8 @@ class WorkflowService:
             model_used=row["model_used"],
             fallback_triggered=bool(row["fallback_triggered"]),
             latency_ms=row["latency_ms"],
+            input_tokens=int(row["input_tokens"]),
+            output_tokens=int(row["output_tokens"]),
             estimated_cost_usd=row["estimated_cost_usd"],
             reviewed_by=row["reviewed_by"],
             decision_note=row["decision_note"],
@@ -155,9 +167,9 @@ class WorkflowService:
                     workflow_id, title, description, requester_id, requester_roles,
                     category, priority, risk_level, proposed_action, confidence,
                     reasoning, citations, status, model_used, fallback_triggered,
-                    latency_ms, estimated_cost_usd, reviewed_by, decision_note,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    latency_ms, input_tokens, output_tokens, estimated_cost_usd,
+                    reviewed_by, decision_note, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     item.workflow_id,
@@ -176,6 +188,8 @@ class WorkflowService:
                     item.model_used,
                     int(item.fallback_triggered),
                     item.latency_ms,
+                    item.input_tokens,
+                    item.output_tokens,
                     item.estimated_cost_usd,
                     item.reviewed_by,
                     item.decision_note,
@@ -233,13 +247,19 @@ class WorkflowService:
             model_used=gw_result.model_used,
             fallback_triggered=gw_result.fallback_triggered,
             latency_ms=gw_result.latency_ms,
+            input_tokens=gw_result.input_tokens,
+            output_tokens=gw_result.output_tokens,
             estimated_cost_usd=gw_result.estimated_cost_usd,
         )
         self._save_item(item)
         return item
 
-    def list_reviews(self, status: str | None = None) -> list[WorkflowItem]:
-        """Return persisted workflow items, optionally filtered by status."""
+    def list_reviews(
+        self,
+        status: str | None = None,
+        user: UserContext | None = None,
+    ) -> list[WorkflowItem]:
+        """Return persisted workflow items scoped by caller role when non-reviewer."""
         with self._connect() as conn:
             if status:
                 rows = conn.execute(
@@ -250,7 +270,15 @@ class WorkflowService:
                 rows = conn.execute(
                     "SELECT * FROM workflows ORDER BY created_at DESC"
                 ).fetchall()
-        return [self._row_to_item(row) for row in rows]
+        items = [self._row_to_item(row) for row in rows]
+        if user is None or ({"hr", "admin"} & set(user.roles)):
+            return items
+        caller_roles = set(user.roles)
+        return [
+            item
+            for item in items
+            if item.requester_id == user.user_id or (caller_roles & set(item.requester_roles))
+        ]
 
     def decide(
         self,
@@ -258,14 +286,25 @@ class WorkflowService:
         decision: DecisionRequest,
         reviewer: UserContext,
     ) -> WorkflowItem:
-        """Record human approval or rejection for an existing workflow item."""
+        """Record human approval or rejection for a pending_review workflow item."""
         now = datetime.now(timezone.utc).isoformat()
         with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT status FROM workflows WHERE workflow_id = ?",
+                (workflow_id,),
+            ).fetchone()
+            if existing is None:
+                raise KeyError(f"Workflow {workflow_id} not found")
+            if existing["status"] != "pending_review":
+                raise ValueError(
+                    f"Workflow {workflow_id} is already {existing['status']}"
+                )
+
             cursor = conn.execute(
                 """
                 UPDATE workflows
                 SET status = ?, reviewed_by = ?, decision_note = ?, updated_at = ?
-                WHERE workflow_id = ?
+                WHERE workflow_id = ? AND status = 'pending_review'
                 """,
                 (
                     decision.decision,
@@ -276,7 +315,7 @@ class WorkflowService:
                 ),
             )
             if cursor.rowcount == 0:
-                raise KeyError(f"Workflow {workflow_id} not found")
+                raise ValueError(f"Workflow {workflow_id} is no longer pending_review")
             row = conn.execute(
                 "SELECT * FROM workflows WHERE workflow_id = ?",
                 (workflow_id,),

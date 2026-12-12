@@ -83,13 +83,16 @@ class ModelGateway:
 
         data = response.json()
         choices = data.get("choices") or []
-        if not choices or not isinstance(choices[0].get("message", {}).get("content"), str):
+        first_choice = choices[0] if choices and isinstance(choices[0], dict) else None
+        message = first_choice.get("message") if first_choice else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(content, str):
             raise ValueError("Malformed OpenRouter response: missing choice content")
 
-        content = choices[0]["message"]["content"]
-        usage = data.get("usage") or {}
-        input_tokens = int(usage.get("prompt_tokens", 0))
-        output_tokens = int(usage.get("completion_tokens", 0))
+        raw_usage = data.get("usage")
+        usage = raw_usage if isinstance(raw_usage, dict) else {}
+        input_tokens = int(usage.get("prompt_tokens") or 0)
+        output_tokens = int(usage.get("completion_tokens") or 0)
         return GatewayResult(
             content=content,
             model_used=model,
@@ -122,7 +125,12 @@ class ModelGateway:
         ) as client:
             for idx, model in enumerate(candidates):
                 try:
-                    result = await self._call_model(client, model, messages, json_mode)
+                    result = await self._call_model(
+                        client,
+                        model,
+                        messages,
+                        json_mode=json_mode and idx == 0,
+                    )
                     if idx > 0:
                         return GatewayResult(
                             content=result.content,

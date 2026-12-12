@@ -80,6 +80,13 @@ def create_app(
             content={"detail": str(exc).strip("'")},
         )
 
+    @app.exception_handler(ValueError)
+    async def _conflict_handler(request: Request, exc: ValueError) -> JSONResponse:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={"detail": str(exc)},
+        )
+
     @app.get("/", include_in_schema=False)
     async def serve_demo_ui() -> FileResponse:
         index_path = _STATIC_DIR / "index.html"
@@ -155,7 +162,27 @@ def create_app(
             )
 
         messages = _build_query_messages(req.question, retrieved)
-        gw_result = await gateway.generate(messages=messages, route_tier=req.route_tier)
+        try:
+            gw_result = await gateway.generate(messages=messages, route_tier=req.route_tier)
+        except GatewayUnavailableError:
+            emit_telemetry(
+                TelemetryEvent(
+                    request_id=request_id,
+                    user_id=user.user_id,
+                    user_roles=user.roles,
+                    endpoint="/v1/query",
+                    retrieved_doc_ids=retrieved_doc_ids,
+                    route_tier=req.route_tier,
+                    model_used="unavailable",
+                    fallback_triggered=True,
+                    latency_ms=0,
+                    input_tokens=0,
+                    output_tokens=0,
+                    cost_usd=0.0,
+                    status="gateway_unavailable",
+                )
+            )
+            raise
         citations = [
             Citation(
                 doc_id=r.chunk.doc_id,
@@ -202,7 +229,27 @@ def create_app(
         user: UserContext = Depends(get_current_user),
     ) -> WorkflowItem:
         request_id = f"req-{uuid4().hex[:10]}"
-        item = await workflows.create_triage(req, user, store, gateway)
+        try:
+            item = await workflows.create_triage(req, user, store, gateway)
+        except GatewayUnavailableError:
+            emit_telemetry(
+                TelemetryEvent(
+                    request_id=request_id,
+                    user_id=user.user_id,
+                    user_roles=user.roles,
+                    endpoint="/v1/workflows/triage",
+                    retrieved_doc_ids=[],
+                    route_tier=req.route_tier,
+                    model_used="unavailable",
+                    fallback_triggered=True,
+                    latency_ms=0,
+                    input_tokens=0,
+                    output_tokens=0,
+                    cost_usd=0.0,
+                    status="gateway_unavailable",
+                )
+            )
+            raise
         emit_telemetry(
             TelemetryEvent(
                 request_id=request_id,
@@ -214,8 +261,8 @@ def create_app(
                 model_used=item.model_used,
                 fallback_triggered=item.fallback_triggered,
                 latency_ms=item.latency_ms,
-                input_tokens=0,
-                output_tokens=0,
+                input_tokens=item.input_tokens,
+                output_tokens=item.output_tokens,
                 cost_usd=item.estimated_cost_usd,
                 status=item.status,
             )
@@ -227,7 +274,7 @@ def create_app(
         status_filter: str | None = Query(default=None, alias="status"),
         user: UserContext = Depends(get_current_user),
     ) -> list[WorkflowItem]:
-        return workflows.list_reviews(status=status_filter)
+        return workflows.list_reviews(status=status_filter, user=user)
 
     @app.post("/v1/workflows/{workflow_id}/decision", response_model=WorkflowItem)
     async def decide_workflow(
@@ -235,7 +282,26 @@ def create_app(
         decision: DecisionRequest,
         reviewer: UserContext = Depends(require_reviewer),
     ) -> WorkflowItem:
-        return workflows.decide(workflow_id, decision, reviewer)
+        request_id = f"req-{uuid4().hex[:10]}"
+        item = workflows.decide(workflow_id, decision, reviewer)
+        emit_telemetry(
+            TelemetryEvent(
+                request_id=request_id,
+                user_id=reviewer.user_id,
+                user_roles=reviewer.roles,
+                endpoint=f"/v1/workflows/{workflow_id}/decision",
+                retrieved_doc_ids=item.citations,
+                route_tier="none",
+                model_used=item.model_used,
+                fallback_triggered=item.fallback_triggered,
+                latency_ms=0,
+                input_tokens=0,
+                output_tokens=0,
+                cost_usd=0.0,
+                status=item.status,
+            )
+        )
+        return item
 
     return app
 

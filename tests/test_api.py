@@ -170,3 +170,53 @@ def test_demo_ui_served(tmp_path: Path):
     assert "engineering" in html
     assert "pending_review" in html or "Review Queue" in html
 
+
+def test_package_data_includes_static_html_for_wheel_builds():
+    import tomllib
+
+    pyproject = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    pkg_data = pyproject.get("tool", {}).get("setuptools", {}).get("package-data", {})
+    assert "static/*.html" in pkg_data.get("contextgate", [])
+
+
+def test_workflow_double_decision_returns_409_and_reviews_scoped_by_role(tmp_path: Path, capsys):
+    app = create_app(_test_settings(tmp_path), transport=_ok_transport())
+    client = TestClient(app)
+
+    hr_tok = client.post("/v1/auth/demo-token", json={"role": "hr"}).json()["access_token"]
+    pub_tok = client.post("/v1/auth/demo-token", json={"role": "public"}).json()["access_token"]
+    adm_tok = client.post("/v1/auth/demo-token", json={"role": "admin"}).json()["access_token"]
+
+    triage = client.post(
+        "/v1/workflows/triage",
+        headers={"Authorization": f"Bearer {hr_tok}"},
+        json={"title": "HR salary adjustment", "description": "Update E3 salary band"},
+    )
+    assert triage.status_code == 200
+    wf_id = triage.json()["workflow_id"]
+
+    # Triage telemetry captures real gateway tokens
+    out_lines = [json.loads(line) for line in capsys.readouterr().out.strip().splitlines() if line.strip()]
+    triage_events = [e for e in out_lines if e["endpoint"] == "/v1/workflows/triage"]
+    assert triage_events and triage_events[-1]["input_tokens"] == 250
+
+    # Public role cannot view HR-created workflows
+    pub_reviews = client.get("/v1/workflows/reviews", headers={"Authorization": f"Bearer {pub_tok}"})
+    assert pub_reviews.status_code == 200
+    assert pub_reviews.json() == []
+
+    # First approval succeeds; second decision on finalized item returns 409
+    first = client.post(
+        f"/v1/workflows/{wf_id}/decision",
+        headers={"Authorization": f"Bearer {adm_tok}"},
+        json={"decision": "approved", "note": "OK"},
+    )
+    assert first.status_code == 200
+
+    second = client.post(
+        f"/v1/workflows/{wf_id}/decision",
+        headers={"Authorization": f"Bearer {adm_tok}"},
+        json={"decision": "rejected", "note": "Too late"},
+    )
+    assert second.status_code == 409
+
