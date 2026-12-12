@@ -4,6 +4,8 @@
 
 * **Live Demo UI:** https://contextgate-ai-393841624805.europe-west3.run.app
 * **Live OpenAPI / Swagger:** https://contextgate-ai-393841624805.europe-west3.run.app/docs
+* **5-Slide Technical Case Study:** [docs/case-study.md](docs/case-study.md)
+* **Live Multi-Model Benchmark Report:** [docs/eval-benchmarks.md](docs/eval-benchmarks.md)
 
 ---
 
@@ -29,9 +31,10 @@ flowchart LR
 
 ---
 
-## Evaluation Benchmarks (Offline Deterministic Suite)
+## Evaluation Benchmarks
 
-Verified via `.venv/bin/pytest -v` (**43 passed**, including **16/16 golden evals** in `tests/test_evals.py`):
+### 1. Offline Deterministic CI Gate (`pytest -v`)
+Verified via `.venv/bin/pytest -v` (**47 passed**, including **16/16 golden evals** in `tests/test_evals.py`), enforced automatically on every push via `.github/workflows/ci.yml`:
 
 | Eval Dimension | Cases | Result | What It Verifies |
 | :--- | :---: | :---: | :--- |
@@ -39,6 +42,15 @@ Verified via `.venv/bin/pytest -v` (**43 passed**, including **16/16 golden eval
 | **Grounded Citations** | 4 / 4 | Passed | In-scope queries across `public`, `engineering`, `hr`, and `admin` cite matching authorized `doc_id`s |
 | **Resilience & Cost Guard** | 4 / 4 | Passed | `429`, `500`, and `ReadTimeout` fail over cleanly (`fallback_triggered=true`); out-of-scope queries spend `$0.00` (`0` tokens) |
 | **HITL Policy Gates** | 4 / 4 | Passed | Low-risk/high-confidence auto-completes; high-risk or `<0.80` confidence holds at `pending_review`; fenced JSON parses safely |
+
+### 2. Live Multi-Model OpenRouter Benchmark (`scripts/run_live_evals.py`)
+Executed live against OpenRouter (see [docs/eval-benchmarks.md](docs/eval-benchmarks.md)):
+
+| Model | Grounded Q&A | RBAC Zero-Leak | HITL Gate | Avg Latency | p95 Latency | Total Eval Cost |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `google/gemini-2.5-flash-lite` | 4/4 | 2/2 | 2/2 | 723 ms | 1160 ms | $0.00032 |
+| `openai/gpt-4o-mini` | 4/4 | 2/2 | 2/2 | 1374 ms | 1931 ms | $0.00045 |
+| `anthropic/claude-sonnet-5.5` | 4/4 | 2/2 | 1/2 | 2308 ms | 4743 ms | $0.02127 |
 
 ---
 
@@ -50,7 +62,7 @@ source .venv/bin/activate
 pip install -e .
 cp .env.example .env  # add your OPENROUTER_API_KEY and a >=32-char JWT_SECRET
 
-# Run all 43 unit, API & golden eval tests (offline, zero network calls)
+# Run all 47 unit, API & golden eval tests (offline, zero network calls)
 pytest -v
 
 # Start local server (Demo UI at http://127.0.0.1:8080/ and Swagger at /docs)
