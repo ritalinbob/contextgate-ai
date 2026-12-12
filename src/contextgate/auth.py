@@ -48,12 +48,18 @@ def decode_access_token(token: str, settings: Settings) -> UserContext:
 
     sub = payload.get("sub")
     roles = payload.get("roles")
-    if not isinstance(sub, str) or not sub or not isinstance(roles, list) or not roles:
+    if (
+        not isinstance(sub, str)
+        or not sub
+        or not isinstance(roles, list)
+        or not roles
+        or not all(isinstance(r, str) and r.strip() for r in roles)
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token claims",
         )
-    return UserContext(user_id=sub, roles=[str(r) for r in roles])
+    return UserContext(user_id=sub, roles=[r.strip() for r in roles])
 
 
 def get_current_user(

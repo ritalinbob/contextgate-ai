@@ -427,6 +427,15 @@
       parent.appendChild(span);
     }
 
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { detail: text.slice(0, 140) || `HTTP ${res.status}` };
+      }
+    }
+
     async function switchRole(role) {
       activeRole = role;
       roleButtons.forEach((btn) => {
@@ -440,7 +449,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ role }),
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) throw new Error(data.detail || "Auth failed");
         activeToken = data.access_token;
         authStatus.textContent = `JWT active · ${role}`;
@@ -478,7 +487,7 @@
           },
           body: JSON.stringify({ question: questionInput.value, route_tier: tier }),
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         queryResult.hidden = false;
         queryAnswer.textContent = data.answer;
@@ -510,7 +519,7 @@
         const res = await fetch("/v1/workflows/reviews", {
           headers: { "Authorization": `Bearer ${activeToken}` },
         });
-        const items = await res.json();
+        const items = await parseJsonSafe(res);
         if (!res.ok) throw new Error(items.detail || "Could not load queue");
         reviewList.replaceChildren();
         if (items.length === 0) {
@@ -581,7 +590,7 @@
           },
           body: JSON.stringify({ decision, note: `Reviewed via UI as ${activeRole}` }),
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) throw new Error(`${res.status}: ${data.detail || "Forbidden"}`);
         hitlStatus.textContent = `Updated ${workflowId} -> ${data.status}`;
         await loadReviews();
@@ -607,7 +616,7 @@
             description: document.getElementById("triage-desc").value,
           }),
         });
-        const data = await res.json();
+        const data = await parseJsonSafe(res);
         if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
         hitlStatus.textContent = `Created ${data.workflow_id} (${data.status})`;
         await loadReviews();

@@ -1,12 +1,18 @@
-from contextgate.config import Settings
+import pytest
+from contextgate.config import DEFAULT_DEV_JWT_SECRET, Settings
 from contextgate.models import QueryResponse, TriageProposal, UserContext
 
 
 def test_settings_defaults_and_cost_table():
-    settings = Settings(jwt_secret="test-secret")
+    settings = Settings(jwt_secret="test-secret-at-least-32-bytes-long!!")
     assert settings.openrouter_base_url == "https://openrouter.ai/api/v1"
     assert settings.min_relevance_score == 0.15
     assert settings.hitl_confidence_threshold == 0.80
+
+
+def test_production_mode_rejects_default_jwt_secret():
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(enable_demo_tokens=False, jwt_secret=DEFAULT_DEV_JWT_SECRET)
 
 
 def test_models_validate_contracts():

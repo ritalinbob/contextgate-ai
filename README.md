@@ -54,7 +54,7 @@ cp .env.example .env  # add your OPENROUTER_API_KEY and a >=32-char JWT_SECRET
 pytest -v
 
 # Start local server (Demo UI at http://127.0.0.1:8080/ and Swagger at /docs)
-uvicorn contextgate.main:app --reload --port 8080
+uvicorn --factory contextgate.main:create_app --reload --port 8080
 ```
 
 ## Docker Smoke Test

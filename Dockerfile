@@ -20,4 +20,4 @@ USER appuser
 
 EXPOSE 8080
 
-CMD ["sh", "-c", "uvicorn contextgate.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
+CMD ["sh", "-c", "uvicorn --factory contextgate.main:create_app --host 0.0.0.0 --port ${PORT:-8080}"]

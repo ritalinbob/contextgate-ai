@@ -1,4 +1,5 @@
 import json
+import time
 import httpx
 import pytest
 
@@ -123,3 +124,23 @@ async def test_gateway_handles_null_usage_and_null_message_and_drops_json_mode_o
     assert res.output_tokens == 0
     assert "response_format" in seen_payloads[0]
     assert "response_format" not in seen_payloads[1]
+
+
+async def test_gateway_fallback_latency_includes_primary_attempt():
+    def slow_fail_then_ok(request: httpx.Request) -> httpx.Response:
+        model = json.loads(request.content.decode())["model"]
+        if model == "google/gemini-2.5-flash":
+            time.sleep(0.03)
+            return httpx.Response(503, json={"error": "slow fail"})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "OK"}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+            },
+        )
+
+    gw = ModelGateway(_make_settings(), transport=httpx.MockTransport(slow_fail_then_ok))
+    res = await gw.generate([{"role": "user", "content": "Hi"}], route_tier="fast")
+    assert res.fallback_triggered is True
+    assert res.latency_ms >= 25

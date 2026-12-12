@@ -117,6 +117,7 @@ class ModelGateway:
         primary = self._select_primary_model(route_tier, model_override)
         candidates = list(dict.fromkeys([primary, self._settings.fallback_model]))
         errors: list[str] = []
+        total_start = time.perf_counter()
 
         async with httpx.AsyncClient(
             base_url=self._settings.openrouter_base_url,
@@ -131,17 +132,16 @@ class ModelGateway:
                         messages,
                         json_mode=json_mode and idx == 0,
                     )
-                    if idx > 0:
-                        return GatewayResult(
-                            content=result.content,
-                            model_used=result.model_used,
-                            fallback_triggered=True,
-                            latency_ms=result.latency_ms,
-                            input_tokens=result.input_tokens,
-                            output_tokens=result.output_tokens,
-                            estimated_cost_usd=result.estimated_cost_usd,
-                        )
-                    return result
+                    total_elapsed_ms = int((time.perf_counter() - total_start) * 1000)
+                    return GatewayResult(
+                        content=result.content,
+                        model_used=result.model_used,
+                        fallback_triggered=idx > 0,
+                        latency_ms=max(total_elapsed_ms, result.latency_ms),
+                        input_tokens=result.input_tokens,
+                        output_tokens=result.output_tokens,
+                        estimated_cost_usd=result.estimated_cost_usd,
+                    )
                 except (httpx.HTTPError, ValueError) as exc:
                     errors.append(f"{model}: {exc}")
 

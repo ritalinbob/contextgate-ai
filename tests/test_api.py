@@ -220,3 +220,26 @@ def test_workflow_double_decision_returns_409_and_reviews_scoped_by_role(tmp_pat
     )
     assert second.status_code == 409
 
+
+def test_http_401_for_malformed_expired_and_wrong_secret_tokens(tmp_path: Path):
+    from contextgate.auth import create_access_token
+
+    settings = _test_settings(tmp_path)
+    app = create_app(settings, transport=_ok_transport())
+    client = TestClient(app)
+
+    expired = create_access_token("u1", ["engineering"], settings, expires_minutes=-1)
+    wrong_secret = create_access_token(
+        "u1",
+        ["engineering"],
+        Settings(jwt_secret="completely-different-secret-key-12345678"),
+    )
+
+    for bad_token in ("not-a-jwt", expired, wrong_secret):
+        resp = client.post(
+            "/v1/query",
+            headers={"Authorization": f"Bearer {bad_token}"},
+            json={"question": "How is Cloud Run deployed?"},
+        )
+        assert resp.status_code == 401
+
