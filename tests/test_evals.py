@@ -29,7 +29,7 @@ def _prompt_reflecting_transport(
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content.decode())
         model = body["model"]
-        if fail_mode and model == "google/gemini-2.5-flash":
+        if fail_mode and model == "google/gemini-2.5-flash-lite":
             if fail_mode == "timeout":
                 raise httpx.ReadTimeout("simulated timeout", request=request)
             code = 429 if fail_mode == "429" else 500

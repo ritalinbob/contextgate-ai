@@ -6,8 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Approximate USD cost per 1M tokens: (input_cost, output_cost)
 MODEL_PRICING_USD_PER_1M: dict[str, tuple[float, float]] = {
+    "google/gemini-2.5-flash-lite": (0.10, 0.40),
     "google/gemini-2.5-flash": (0.15, 0.60),
     "google/gemini-2.5-pro": (1.25, 10.00),
+    "anthropic/claude-haiku-5.5": (0.10, 0.50),
+    "anthropic/claude-sonnet-5.5": (2.00, 10.00),
     "anthropic/claude-sonnet-4": (3.00, 15.00),
     "openai/gpt-4o-mini": (0.15, 0.60),
     "openai/gpt-4o": (2.50, 10.00),
@@ -29,8 +32,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     enable_demo_tokens: bool = True
 
-    fast_model: str = "google/gemini-2.5-flash"
-    reasoning_model: str = "anthropic/claude-sonnet-4"
+    fast_model: str = "google/gemini-2.5-flash-lite"
+    reasoning_model: str = "anthropic/claude-sonnet-5.5"
     fallback_model: str = "openai/gpt-4o-mini"
     llm_timeout_seconds: float = 20.0
 
