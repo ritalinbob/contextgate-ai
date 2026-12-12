@@ -79,7 +79,7 @@ gcloud run deploy contextgate-ai \
   --region europe-west3 \
   --allow-unauthenticated \
   --set-secrets OPENROUTER_API_KEY=openrouter-api-key:latest,JWT_SECRET=jwt-secret:latest \
-  --set-env-vars ENABLE_DEMO_TOKENS=true,FAST_MODEL=google/gemini-2.5-flash,REASONING_MODEL=anthropic/claude-sonnet-4,FALLBACK_MODEL=openrouter/free
+  --set-env-vars ENABLE_DEMO_TOKENS=true,FAST_MODEL=google/gemini-2.5-flash,REASONING_MODEL=anthropic/claude-sonnet-4,FALLBACK_MODEL=openai/gpt-4o-mini
 ```
 
 Live URL: `<paste-your-cloud-run-url-after-deploy>` (Demo UI at `/`, OpenAPI at `/docs`).

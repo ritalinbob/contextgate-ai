@@ -133,7 +133,7 @@ def test_eval_resilience_and_cost_gates(
         assert data["estimated_cost_usd"] == 0.0
         assert data["input_tokens"] == 0
     else:
-        assert data["model_used"] == "openrouter/free"
+        assert data["model_used"] == "openai/gpt-4o-mini"
 
 
 @pytest.mark.parametrize(

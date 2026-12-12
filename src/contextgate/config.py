@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     fast_model: str = "google/gemini-2.5-flash"
     reasoning_model: str = "anthropic/claude-sonnet-4"
-    fallback_model: str = "openrouter/free"
+    fallback_model: str = "openai/gpt-4o-mini"
     llm_timeout_seconds: float = 20.0
 
     corpus_dir: Path = Path("docs/corpus")
