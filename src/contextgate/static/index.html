@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ContextGate AI | Gateway, RBAC & HITL Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #94a3b8;
+      --border-soft: #e2e8f0;
+      --accent: #0f62fe;
+      --accent-hover: #0043ce;
+      --accent-soft: #e8f0fe;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
+      --radius-card: 18px;
+      --radius-pill: 9999px;
+      --shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-block-end: 1.5rem;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 0.15rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .header-links {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .link-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+      padding: 0.45rem 0.95rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .link-pill:hover { background: var(--surface-subtle); }
+
+    :where(a, button, input, textarea):focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow);
+      padding: 1.35rem 1.5rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .role-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .role-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .role-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-inline-end: 0.25rem;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      min-height: 42px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 0.5rem 1.05rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    button:hover { background: var(--surface-subtle); }
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    button.role-btn[aria-pressed="true"] {
+      background: var(--text);
+      border-color: var(--text);
+      color: #ffffff;
+    }
+
+    button.chip {
+      min-height: 36px;
+      padding: 0.35rem 0.85rem;
+      font-size: 0.82rem;
+      font-weight: 500;
+      background: var(--surface-subtle);
+      border-color: var(--border-soft);
+    }
+
+    button.chip:hover { border-color: var(--border); }
+
+    button.approve {
+      background: var(--ok-bg);
+      border-color: #34d399;
+      color: var(--ok-text);
+      min-height: 36px;
+      padding: 0.35rem 0.9rem;
+    }
+
+    button.reject {
+      background: var(--err-bg);
+      border-color: #f87171;
+      color: var(--err-text);
+      min-height: 36px;
+      padding: 0.35rem 0.9rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (min-width: 860px) {
+      .grid { grid-template-columns: 1.15fr 0.85fr; align-items: start; }
+    }
+
+    h2 {
+      margin: 0 0 0.9rem;
+      font-size: 1.08rem;
+      letter-spacing: -0.01em;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      margin-block-end: 0.9rem;
+    }
+
+    label, legend {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      font: inherit;
+      font-size: max(1rem, 1em);
+      padding: 0.65rem 0.85rem;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    textarea { min-height: 82px; resize: vertical; }
+
+    fieldset {
+      border: 0;
+      padding: 0;
+      margin: 0 0 0.95rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .radio-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .radio-opt input { accent-color: var(--accent); width: 16px; height: 16px; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-block-end: 0.9rem;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .result-box {
+      margin-block-start: 1rem;
+      padding: 0.95rem 1rem;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      font-size: 0.92rem;
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-block-start: 0.7rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.65rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      color: var(--muted);
+    }
+
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); border-color: #a7f3d0; }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); border-color: #fde68a; }
+    .badge.err { background: var(--err-bg); color: var(--err-text); border-color: #fecaca; }
+
+    .review-list {
+      list-style: none;
+      margin: 1rem 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .review-item {
+      padding: 0.85rem 1rem;
+      border-radius: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+    }
+
+    .review-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-block-end: 0.35rem;
+    }
+
+    .review-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-block-start: 0.65rem;
+    }
+
+    .status-line {
+      font-size: 0.84rem;
+      color: var(--muted);
+      min-height: 1.25rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>ContextGate AI</h1>
+        <p>Model-agnostic gateway · RBAC context · HITL approvals</p>
+      </div>
+      <nav class="header-links" aria-label="API Resources">
+        <a class="link-pill" href="/docs">OpenAPI Docs</a>
+        <a class="link-pill" href="/health">Health</a>
+      </nav>
+    </header>
+
+    <section class="card" aria-label="Role Switcher">
+      <div class="role-bar">
+        <div class="role-group" role="group" aria-label="Select demo role">
+          <span class="role-label">Active Role</span>
+          <button type="button" class="role-btn" data-role="public" aria-pressed="false">Public</button>
+          <button type="button" class="role-btn" data-role="engineering" aria-pressed="true">Engineering</button>
+          <button type="button" class="role-btn" data-role="hr" aria-pressed="false">HR</button>
+          <button type="button" class="role-btn" data-role="admin" aria-pressed="false">Admin</button>
+        </div>
+        <span id="auth-status" class="badge ok" role="status" aria-live="polite">Authenticating...</span>
+      </div>
+    </section>
+
+    <main class="grid">
+      <section class="card" aria-labelledby="query-heading">
+        <h2 id="query-heading">Permission-Aware Query</h2>
+        <div class="chips" aria-label="Sample prompts">
+          <button type="button" class="chip" data-q="How is Cloud Run deployed in europe-west3?">Cloud Run Deploy</button>
+          <button type="button" class="chip" data-q="What are the E3 Senior Engineer salary bands?">RBAC Test: HR Salary</button>
+          <button type="button" class="chip" data-q="What is the hybrid work schedule?">Public Work FAQ</button>
+        </div>
+        <form id="query-form" aria-labelledby="query-heading">
+          <div class="field">
+            <label for="question-input">Question</label>
+            <textarea id="question-input" name="question" required placeholder="Ask across company docs..."></textarea>
+          </div>
+          <fieldset>
+            <legend>Route Tier</legend>
+            <label class="radio-opt"><input type="radio" name="tier" value="fast" checked> Fast</label>
+            <label class="radio-opt"><input type="radio" name="tier" value="reasoning"> Reasoning</label>
+          </fieldset>
+          <div class="actions-row">
+            <button type="submit" id="query-submit" class="primary">Run Query</button>
+            <span id="query-status" class="status-line" role="status" aria-live="polite"></span>
+          </div>
+        </form>
+        <div id="query-result" class="result-box" hidden>
+          <div id="query-answer"></div>
+          <div id="query-meta" class="meta-row"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="hitl-heading">
+        <h2 id="hitl-heading">HITL Workflow Queue</h2>
+        <form id="triage-form" aria-labelledby="hitl-heading">
+          <div class="field">
+            <label for="triage-title">Request Title</label>
+            <input id="triage-title" name="title" type="text" required value="Rotate JWT signing key">
+          </div>
+          <div class="field">
+            <label for="triage-desc">Details</label>
+            <textarea id="triage-desc" name="description" required>Suspected key exposure in Secret Manager; rotate immediately.</textarea>
+          </div>
+          <div class="actions-row">
+            <button type="submit" id="triage-submit" class="primary">Submit Triage</button>
+            <button type="button" id="refresh-reviews">Refresh</button>
+          </div>
+        </form>
+        <p id="hitl-status" class="status-line" role="status" aria-live="polite"></p>
+        <ul id="review-list" class="review-list"></ul>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let activeToken = "";
+    let activeRole = "engineering";
+
+    const authStatus = document.getElementById("auth-status");
+    const roleButtons = document.querySelectorAll(".role-btn");
+    const queryForm = document.getElementById("query-form");
+    const questionInput = document.getElementById("question-input");
+    const queryStatus = document.getElementById("query-status");
+    const queryResult = document.getElementById("query-result");
+    const queryAnswer = document.getElementById("query-answer");
+    const queryMeta = document.getElementById("query-meta");
+    const triageForm = document.getElementById("triage-form");
+    const hitlStatus = document.getElementById("hitl-status");
+    const reviewList = document.getElementById("review-list");
+
+    function addBadge(parent, text, tone = "") {
+      const span = document.createElement("span");
+      span.className = tone ? `badge ${tone}` : "badge";
+      span.textContent = text;
+      parent.appendChild(span);
+    }
+
+    async function switchRole(role) {
+      activeRole = role;
+      roleButtons.forEach((btn) => {
+        btn.setAttribute("aria-pressed", String(btn.dataset.role === role));
+      });
+      authStatus.textContent = "Minting JWT...";
+      authStatus.className = "badge warn";
+      try {
+        const res = await fetch("/v1/auth/demo-token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ role }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Auth failed");
+        activeToken = data.access_token;
+        authStatus.textContent = `JWT active · ${role}`;
+        authStatus.className = "badge ok";
+        await loadReviews();
+      } catch (err) {
+        authStatus.textContent = err.message;
+        authStatus.className = "badge err";
+      }
+    }
+
+    roleButtons.forEach((btn) => {
+      btn.addEventListener("click", () => switchRole(btn.dataset.role));
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        questionInput.value = chip.dataset.q;
+        questionInput.focus();
+      });
+    });
+
+    queryForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tier = document.querySelector('input[name="tier"]:checked').value;
+      const submitBtn = document.getElementById("query-submit");
+      submitBtn.disabled = true;
+      queryStatus.textContent = "Running...";
+      try {
+        const res = await fetch("/v1/query", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${activeToken}`,
+          },
+          body: JSON.stringify({ question: questionInput.value, route_tier: tier }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        queryResult.hidden = false;
+        queryAnswer.textContent = data.answer;
+        queryMeta.replaceChildren();
+        addBadge(queryMeta, `model: ${data.model_used}`);
+        addBadge(queryMeta, `${data.latency_ms} ms`);
+        addBadge(queryMeta, `$${Number(data.estimated_cost_usd).toFixed(5)}`);
+        if (data.fallback_triggered) addBadge(queryMeta, "fallback", "warn");
+        if (data.citations.length === 0) {
+          addBadge(queryMeta, "0 citations (guarded)", "warn");
+        } else {
+          data.citations.forEach((c) => addBadge(queryMeta, `${c.doc_id} (${c.department})`, "ok"));
+        }
+        queryStatus.textContent = "Done";
+      } catch (err) {
+        queryResult.hidden = false;
+        queryAnswer.textContent = err.message;
+        queryMeta.replaceChildren();
+        addBadge(queryMeta, "error", "err");
+        queryStatus.textContent = "Failed";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    async function loadReviews() {
+      if (!activeToken) return;
+      try {
+        const res = await fetch("/v1/workflows/reviews", {
+          headers: { "Authorization": `Bearer ${activeToken}` },
+        });
+        const items = await res.json();
+        if (!res.ok) throw new Error(items.detail || "Could not load queue");
+        reviewList.replaceChildren();
+        if (items.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "status-line";
+          empty.textContent = "No workflow items yet.";
+          reviewList.appendChild(empty);
+          return;
+        }
+        items.forEach((item) => {
+          const li = document.createElement("li");
+          li.className = "review-item";
+
+          const head = document.createElement("div");
+          head.className = "review-head";
+          const title = document.createElement("strong");
+          title.textContent = item.title;
+          head.appendChild(title);
+          const tone = item.status === "approved" || item.status === "auto_completed"
+            ? "ok"
+            : item.status === "rejected" ? "err" : "warn";
+          addBadge(head, item.status, tone);
+
+          const action = document.createElement("div");
+          action.textContent = item.proposed_action;
+
+          const meta = document.createElement("div");
+          meta.className = "meta-row";
+          addBadge(meta, `risk: ${item.risk_level}`);
+          addBadge(meta, `conf: ${Math.round(item.confidence * 100)}%`);
+          addBadge(meta, item.model_used);
+
+          li.append(head, action, meta);
+
+          if (item.status === "pending_review") {
+            const btns = document.createElement("div");
+            btns.className = "review-actions";
+            const approveBtn = document.createElement("button");
+            approveBtn.type = "button";
+            approveBtn.className = "approve";
+            approveBtn.textContent = "Approve";
+            approveBtn.addEventListener("click", () => decideItem(item.workflow_id, "approved"));
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.type = "button";
+            rejectBtn.className = "reject";
+            rejectBtn.textContent = "Reject";
+            rejectBtn.addEventListener("click", () => decideItem(item.workflow_id, "rejected"));
+
+            btns.append(approveBtn, rejectBtn);
+            li.appendChild(btns);
+          }
+          reviewList.appendChild(li);
+        });
+      } catch (err) {
+        hitlStatus.textContent = err.message;
+      }
+    }
+
+    async function decideItem(workflowId, decision) {
+      hitlStatus.textContent = `Submitting ${decision}...`;
+      try {
+        const res = await fetch(`/v1/workflows/${workflowId}/decision`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${activeToken}`,
+          },
+          body: JSON.stringify({ decision, note: `Reviewed via UI as ${activeRole}` }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(`${res.status}: ${data.detail || "Forbidden"}`);
+        hitlStatus.textContent = `Updated ${workflowId} -> ${data.status}`;
+        await loadReviews();
+      } catch (err) {
+        hitlStatus.textContent = err.message;
+      }
+    }
+
+    triageForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("triage-submit");
+      btn.disabled = true;
+      hitlStatus.textContent = "Triaging...";
+      try {
+        const res = await fetch("/v1/workflows/triage", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${activeToken}`,
+          },
+          body: JSON.stringify({
+            title: document.getElementById("triage-title").value,
+            description: document.getElementById("triage-desc").value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        hitlStatus.textContent = `Created ${data.workflow_id} (${data.status})`;
+        await loadReviews();
+      } catch (err) {
+        hitlStatus.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById("refresh-reviews").addEventListener("click", loadReviews);
+    switchRole("engineering");
+  </script>
+</body>
+</html>

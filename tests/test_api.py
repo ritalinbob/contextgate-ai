@@ -156,3 +156,17 @@ def test_workflow_triage_and_rbac_decision(tmp_path: Path):
     )
     assert reviews.status_code == 200
     assert len(reviews.json()) == 1
+
+
+def test_demo_ui_served(tmp_path: Path):
+    app = create_app(_test_settings(tmp_path), transport=_ok_transport())
+    client = TestClient(app)
+
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    html = resp.text
+    assert "ContextGate" in html
+    assert "engineering" in html
+    assert "pending_review" in html or "Review Queue" in html
+
